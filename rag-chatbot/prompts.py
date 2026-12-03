@@ -19,6 +19,12 @@ KEYWORDS_PROMPT = ChatPromptTemplate.from_messages([
     ("human", "{question}"),
 ])
 
+REWRITE_PROMPT = ChatPromptTemplate.from_messages([
+    ("system", "Rewrite the customer's question three different ways for a help-centre search. "
+               "Write one question per line and nothing else."),
+    ("human", "{question}"),
+])
+
 
 def save_prompt(prompt, path):
     """Save a prompt to a JSON file."""
