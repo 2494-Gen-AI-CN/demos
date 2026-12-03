@@ -8,3 +8,7 @@ A help-centre chatbot on Amazon Bedrock. Set it up in Git Bash with Python 3.12:
     export AWS_PROFILE=rag-course
     export PYTHONUTF8=1
     python check_bedrock.py
+
+Build the two Chroma collections in chroma/ from the CSV files in data/ (about a minute):
+
+    python ingest.py
