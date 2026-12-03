@@ -1,0 +1,10 @@
+# rag-chatbot
+
+A help-centre chatbot on Amazon Bedrock. Set it up in Git Bash with Python 3.12:
+
+    py -3.12 -m venv .venv
+    source .venv/Scripts/activate
+    python -m pip install -r requirements.txt
+    export AWS_PROFILE=rag-course
+    export PYTHONUTF8=1
+    python check_bedrock.py
