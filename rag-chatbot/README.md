@@ -12,3 +12,5 @@ A help-centre chatbot on Amazon Bedrock. Set it up in Git Bash with Python 3.12:
 Build the two Chroma collections in chroma/ from the CSV files in data/ (about a minute):
 
     python ingest.py
+
+Then chat with it: python chatbot.py (an empty message ends the chat).

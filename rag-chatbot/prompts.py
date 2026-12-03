@@ -25,6 +25,12 @@ REWRITE_PROMPT = ChatPromptTemplate.from_messages([
     ("human", "{question}"),
 ])
 
+CLEAN_PROMPT = ChatPromptTemplate.from_messages([
+    ("system", "Rewrite the customer's message as one short, clear question about the online "
+               "shop. Keep every detail that matters. Reply with the question only."),
+    ("human", "{message}"),
+])
+
 
 def save_prompt(prompt, path):
     """Save a prompt to a JSON file."""

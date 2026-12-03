@@ -1,19 +1,12 @@
 """A help-centre chatbot that answers customers through Amazon Bedrock."""
 
 from langchain_aws import ChatBedrockConverse
-from langchain_core.output_parsers import CommaSeparatedListOutputParser, StrOutputParser
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableLambda, RunnablePassthrough
 
 from config import CHAT_MODEL_ID, REGION
-from prompts import ANSWER_PROMPT, KEYWORDS_PROMPT
-
-SAMPLE_CONTEXT = (
-    "[kb-001] title: Resetting a forgotten password\n"
-    "text: Choose Forgot password on the sign-in screen, type the email address you registered "
-    "with, and open the link we send to pick a new password. The link expires after 30 minutes."
-    "\n\n[kb-012] title: Refund timelines\n"
-    "text: Once a return is approved, the refund goes back to the original payment method. Cards "
-    "usually show it within 5 to 10 business days; store credit appears in your wallet immediately."
-)
+from prompts import ANSWER_PROMPT, CLEAN_PROMPT
+from retrieval import make_retriever, make_rewriter, multi_query_retrieve
 
 
 def make_model():
@@ -27,24 +20,38 @@ def make_chain():
     return ANSWER_PROMPT | make_model() | StrOutputParser()
 
 
-def ask(question, context):
-    """Answer one question from the given context and return the answer's text."""
-    return make_chain().invoke({"context": context, "question": question})
+def format_docs(docs):
+    """Join documents into one context: each one's id in brackets, then its text."""
+    return "\n\n".join(f"[{doc.metadata['source']}] {doc.page_content}" for doc in docs)
 
 
-def keywords(question):
-    """Ask the model for search keywords and parse its reply into a Python list."""
-    parser = CommaSeparatedListOutputParser()
-    chain = KEYWORDS_PROMPT | make_model() | parser
-    return chain.invoke({"question": question,
-                         "format_instructions": parser.get_format_instructions()})
+def make_rag_chain():
+    """Build the chain that finds articles for a question and answers from them."""
+    model = make_model()
+    retriever = make_retriever()
+    rewriter = make_rewriter(model)
+    find = RunnableLambda(lambda question: multi_query_retrieve(question, retriever, rewriter))
+    return {"context": find | format_docs, "question": RunnablePassthrough()} | make_chain()
+
+
+def make_clean_chain():
+    """Rewrite a customer's message as one clear question and return it as a string."""
+    return CLEAN_PROMPT | make_model() | StrOutputParser()
+
+
+def make_full_chain():
+    """Clean a customer's message, then answer it from the help-centre articles."""
+    return make_clean_chain() | make_rag_chain()
 
 
 def main():
-    """Try the chatbot on sample questions and print what comes back."""
-    print(ask("How long does a refund take?", SAMPLE_CONTEXT))
-    print(ask("Do you sell gift cards?", SAMPLE_CONTEXT))
-    print(keywords("I can't get into my account"))
+    """Answer each message typed at the Customer prompt until an empty line."""
+    chain = make_full_chain()
+    while True:
+        message = input("Customer: ").strip()
+        if not message:
+            break
+        print("Assistant:", chain.invoke({"message": message}))
 
 
 if __name__ == "__main__":
