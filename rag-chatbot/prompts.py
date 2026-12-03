@@ -1,0 +1,30 @@
+"""Prompt templates for the help-centre chatbot."""
+
+from pathlib import Path
+
+from langchain_core.load import dumps, loads
+from langchain_core.prompts import ChatPromptTemplate
+
+ANSWER_PROMPT = ChatPromptTemplate.from_messages([
+    ("system",
+     "You answer customers' questions for the help centre of an online shop. "
+     "Use only the context below. If the context does not hold the answer, "
+     "say that you do not know and suggest contacting support.\n\n"
+     "Context:\n{context}"),
+    ("human", "{question}"),
+])
+
+KEYWORDS_PROMPT = ChatPromptTemplate.from_messages([
+    ("system", "List search keywords for a help-centre search. {format_instructions}"),
+    ("human", "{question}"),
+])
+
+
+def save_prompt(prompt, path):
+    """Save a prompt to a JSON file."""
+    Path(path).write_text(dumps(prompt, pretty=True), encoding="utf-8")
+
+
+def load_prompt(path):
+    """Load a prompt back from a JSON file that save_prompt wrote."""
+    return loads(Path(path).read_text(encoding="utf-8"), allowed_objects="core")
