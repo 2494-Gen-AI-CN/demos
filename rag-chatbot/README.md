@@ -14,3 +14,4 @@ Build the two Chroma collections in chroma/ from the CSV files in data/ (about a
     python ingest.py
 
 Then chat with it: python chatbot.py (an empty message ends the chat).
+Or chat in the browser: streamlit run app.py (Ctrl+C in Git Bash stops the server).
