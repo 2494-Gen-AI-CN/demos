@@ -7,3 +7,5 @@ EMBED_MODEL_ID = "amazon.titan-embed-text-v2:0"
 CHROMA_DIR = "chroma"
 HELP_COLLECTION = "help_centre"
 FORUM_COLLECTION = "forum"
+
+AUDIT_LOG = "logs/audit.jsonl"

@@ -4,10 +4,14 @@ from langchain_aws import ChatBedrockConverse
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnableLambda, RunnablePassthrough
 
+from audit import audit_record, mask_contact, write_log
 from config import CHAT_MODEL_ID, REGION
-from prompts import ANSWER_PROMPT, CLEAN_PROMPT
+from prompts import ANSWER_PROMPT, CLEAN_PROMPT, ROUTE_PROMPT
 from retrieval import make_retriever, make_rewriter, multi_query_retrieve
-from schemas import CitedAnswer
+from schemas import CitedAnswer, Route
+
+OTHER_REPLY = CitedAnswer(answer="I can only help with questions about the shop.",
+                          sources=[], answered=False)
 
 
 def make_model():
@@ -44,9 +48,20 @@ def make_clean_chain():
     return CLEAN_PROMPT | make_model() | StrOutputParser()
 
 
+def make_router():
+    """Label a question help_centre or other and return it as a Route."""
+    return ROUTE_PROMPT | make_model().with_structured_output(Route)
+
+
 def make_full_chain():
     """Take a dict with a message; add the clean question, then the docs, context and answer."""
-    return RunnablePassthrough.assign(question=make_clean_chain()) | make_rag_chain()
+    rag = make_rag_chain()
+    other = RunnablePassthrough.assign(docs=lambda x: [], answer=lambda x: OTHER_REPLY)
+    branch = RunnableLambda(lambda x: rag if x["route"].destination == "help_centre" else other)
+    return (RunnablePassthrough.assign(message=lambda x: mask_contact(x["message"]))
+            .assign(question=make_clean_chain())
+            .assign(route=make_router())
+            | branch)
 
 
 def unknown_sources(result):
@@ -63,6 +78,7 @@ def main():
         if not message:
             break
         result = chain.invoke({"message": message})
+        write_log(audit_record(result))
         print("Assistant:", result["answer"].answer)
         print("Sources:", ", ".join(result["answer"].sources) or "none")
         if unknown_sources(result):

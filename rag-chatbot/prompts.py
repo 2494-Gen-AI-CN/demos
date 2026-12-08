@@ -31,6 +31,11 @@ CLEAN_PROMPT = ChatPromptTemplate.from_messages([
     ("human", "{message}"),
 ])
 
+ROUTE_PROMPT = ChatPromptTemplate.from_messages([
+    ("system", "Decide where an online shop's help centre should send this question."),
+    ("human", "{question}"),
+])
+
 
 def save_prompt(prompt, path):
     """Save a prompt to a JSON file."""
