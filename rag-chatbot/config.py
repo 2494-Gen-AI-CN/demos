@@ -9,3 +9,4 @@ HELP_COLLECTION = "help_centre"
 FORUM_COLLECTION = "forum"
 
 AUDIT_LOG = "logs/audit.jsonl"
+MEMORY_MODE = "window"

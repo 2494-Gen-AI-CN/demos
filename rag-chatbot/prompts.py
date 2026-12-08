@@ -27,13 +27,21 @@ REWRITE_PROMPT = ChatPromptTemplate.from_messages([
 
 CLEAN_PROMPT = ChatPromptTemplate.from_messages([
     ("system", "Rewrite the customer's message as one short, clear question about the online "
-               "shop. Keep every detail that matters. Reply with the question only."),
-    ("human", "{message}"),
+               "shop. Keep every detail that matters. Reply with the question only. "
+               "Use the conversation so far to work out what the message refers to."),
+    ("human", "Conversation so far:\n{history}\n\nNew message: {message}"),
 ])
 
 ROUTE_PROMPT = ChatPromptTemplate.from_messages([
     ("system", "Decide where an online shop's help centre should send this question."),
     ("human", "{question}"),
+])
+
+SUMMARY_PROMPT = ChatPromptTemplate.from_messages([
+    ("system", "Summarise this conversation between a customer and an online shop's help "
+               "centre in at most three sentences. Keep order numbers and what was "
+               "already answered."),
+    ("human", "Earlier summary: {summary}\n\nConversation:\n{history}\n\nWrite the summary now."),
 ])
 
 
