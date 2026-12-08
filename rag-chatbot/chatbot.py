@@ -7,6 +7,7 @@ from langchain_core.runnables import RunnableLambda, RunnablePassthrough
 from config import CHAT_MODEL_ID, REGION
 from prompts import ANSWER_PROMPT, CLEAN_PROMPT
 from retrieval import make_retriever, make_rewriter, multi_query_retrieve
+from schemas import CitedAnswer
 
 
 def make_model():
@@ -26,12 +27,16 @@ def format_docs(docs):
 
 
 def make_rag_chain():
-    """Build the chain that finds articles for a question and answers from them."""
+    """Take a dict with a question; add the docs found, their context and a cited answer."""
     model = make_model()
     retriever = make_retriever()
     rewriter = make_rewriter(model)
-    find = RunnableLambda(lambda question: multi_query_retrieve(question, retriever, rewriter))
-    return {"context": find | format_docs, "question": RunnablePassthrough()} | make_chain()
+    find = RunnableLambda(lambda x: multi_query_retrieve(x["question"], retriever, rewriter))
+    return (
+        RunnablePassthrough.assign(docs=find)
+        .assign(context=lambda x: format_docs(x["docs"]))
+        .assign(answer=ANSWER_PROMPT | model.with_structured_output(CitedAnswer))
+    )
 
 
 def make_clean_chain():
@@ -40,8 +45,14 @@ def make_clean_chain():
 
 
 def make_full_chain():
-    """Clean a customer's message, then answer it from the help-centre articles."""
-    return make_clean_chain() | make_rag_chain()
+    """Take a dict with a message; add the clean question, then the docs, context and answer."""
+    return RunnablePassthrough.assign(question=make_clean_chain()) | make_rag_chain()
+
+
+def unknown_sources(result):
+    """Return the cited ids that are not among the ids of the documents retrieved."""
+    retrieved = {doc.metadata["source"] for doc in result["docs"]}
+    return [s for s in result["answer"].sources if s not in retrieved]
 
 
 def main():
@@ -51,7 +62,11 @@ def main():
         message = input("Customer: ").strip()
         if not message:
             break
-        print("Assistant:", chain.invoke({"message": message}))
+        result = chain.invoke({"message": message})
+        print("Assistant:", result["answer"].answer)
+        print("Sources:", ", ".join(result["answer"].sources) or "none")
+        if unknown_sources(result):
+            print("Warning: cited ids that were not retrieved:", unknown_sources(result))
 
 
 if __name__ == "__main__":
