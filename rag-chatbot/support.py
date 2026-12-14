@@ -3,10 +3,11 @@
 from langchain_core.messages import AIMessage, HumanMessage, get_buffer_string
 from langchain_core.output_parsers import StrOutputParser
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.errors import NodeError
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from audit import mask_contact
+from audit import desk_record, mask_contact, write_log
 from chatbot import make_clean_chain, make_model, make_rag_chain
 from config import MAX_REVISIONS, MEMORY_MODE
 from memory import ChatState, recall
@@ -23,11 +24,13 @@ class DeskState(ChatState):
     destination: str
     order_id: str
     context: str
+    retrieved: list[str]
     draft: str
     decision: str
     feedback: str
     approved: bool
     revisions: int
+    error: str
     outcome: str
 
 
@@ -48,13 +51,14 @@ def build_desk():
         request = triage.invoke({"question": question})
         return {"question": question, "destination": request.destination,
                 "order_id": request.order_id, "sources": [], "context": "", "draft": "",
-                "feedback": "none", "revisions": 0}
+                "feedback": "none", "revisions": 0, "error": "", "retrieved": []}
 
     def help_centre(state):
         """Answer from the help centre with the RAG chain; keep the articles it read."""
         result = rag.invoke({"question": state["question"]})
         return {"draft": result["answer"].answer, "sources": result["answer"].sources,
-                "context": result["context"]}
+                "context": result["context"],
+                "retrieved": [doc.metadata["source"] for doc in result["docs"]]}
 
     def orders(state):
         """Ask the orders agent; its tool results are the facts, its last message the draft."""
@@ -100,6 +104,10 @@ def build_desk():
                  "and did not approve it, so nothing was refunded.")
         return {"outcome": "rejected", "messages": [AIMessage(reply)]}
 
+    def to_person(state, error: NodeError):
+        """A node failed: keep what went wrong and send the message to a person."""
+        return Command(update={"error": str(error.error)}, goto="sent_to_person")
+
     def sent_to_person(state):
         """End here: a person on the support team takes the message over."""
         return {"outcome": "sent_to_person", "messages": [AIMessage(HANDOFF)]}
@@ -107,8 +115,8 @@ def build_desk():
     builder = StateGraph(DeskState)
     builder.add_node(classify)
     builder.add_node(help_centre)
-    builder.add_node(orders)
-    builder.add_node(refund)
+    builder.add_node(orders, error_handler=to_person)
+    builder.add_node(refund, error_handler=to_person)
     builder.add_node(critic)
     builder.add_node(revise)
     builder.add_node(completed)
@@ -142,6 +150,8 @@ def run_turn(desk, config, payload):
     path = []
     for update in desk.stream(payload, config, stream_mode="updates"):
         path.extend(update)
+    if not desk.get_state(config).interrupts:
+        write_log(desk_record(desk.get_state(config).values))
     return path
 
 

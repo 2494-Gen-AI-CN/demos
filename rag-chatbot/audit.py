@@ -29,6 +29,21 @@ def audit_record(result):
     }
 
 
+def desk_record(state):
+    """Pick the plain values of one finished desk request that a support lead reads later."""
+    return {
+        "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "message": [m.content for m in state["messages"] if m.type == "human"][-1],
+        "route": state["destination"],
+        "order_id": state["order_id"],
+        "question": state["question"],
+        "retrieved": state["retrieved"],
+        "cited": state["sources"],
+        "flagged": [s for s in state["sources"] if s not in state["retrieved"]],
+        "outcome": state["outcome"],
+    }
+
+
 def write_log(record, path=AUDIT_LOG):
     """Append one record to the log file as one line of JSON."""
     Path(path).parent.mkdir(exist_ok=True)
