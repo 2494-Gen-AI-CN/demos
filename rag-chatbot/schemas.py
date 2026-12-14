@@ -24,3 +24,16 @@ class Route(BaseModel):
         description="help_centre for questions about orders, accounts, payments, delivery "
                     "or the shop's app; other for anything else."
     )
+
+
+class Request(BaseModel):
+    """Where the support desk should send a customer's message, and the order it names."""
+
+    destination: Literal["help_centre", "orders", "refund", "other"] = Field(
+        description="help_centre for how-to and policy questions about accounts, payments, "
+                    "delivery, returns, refunds or the shop's app; orders for the status of "
+                    "one numbered order; refund only when the customer asks for their money "
+                    "back on one numbered order; other for anything else."
+    )
+    order_id: str = Field(default="none",
+                          description="The four-digit order number in the question, or none.")

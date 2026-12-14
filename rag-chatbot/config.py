@@ -10,3 +10,6 @@ FORUM_COLLECTION = "forum"
 
 AUDIT_LOG = "logs/audit.jsonl"
 MEMORY_MODE = "window"
+
+ORDERS_FILE = "data/orders.json"
+REFUNDS_LOG = "logs/refunds.jsonl"

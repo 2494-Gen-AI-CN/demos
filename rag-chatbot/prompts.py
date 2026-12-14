@@ -37,6 +37,10 @@ ROUTE_PROMPT = ChatPromptTemplate.from_messages([
     ("human", "{question}"),
 ])
 
+ORDERS_PROMPT = ("You answer customers' questions about their orders for an online shop. "
+                 "Look each order up with the look_up_order tool and answer only from what "
+                 "it returns, in at most three sentences.")
+
 SUMMARY_PROMPT = ChatPromptTemplate.from_messages([
     ("system", "Summarise this conversation between a customer and an online shop's help "
                "centre in at most three sentences. Keep order numbers and what was "
