@@ -37,3 +37,11 @@ class Request(BaseModel):
     )
     order_id: str = Field(default="none",
                           description="The four-digit order number in the question, or none.")
+
+
+class Review(BaseModel):
+    """The critic's verdict on one draft reply."""
+
+    approved: bool = Field(description="False only if the reply breaks one of the rules.")
+    feedback: str = Field(default="ok",
+                          description="The rule the reply breaks and what to change, or ok.")

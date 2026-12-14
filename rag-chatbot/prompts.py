@@ -41,6 +41,21 @@ ORDERS_PROMPT = ("You answer customers' questions about their orders for an onli
                  "Look each order up with the look_up_order tool and answer only from what "
                  "it returns, in at most three sentences.")
 
+CRITIC_PROMPT = ChatPromptTemplate.from_messages([
+    ("system", "You check a support reply before an online shop sends it. Reject the reply "
+               "only if it breaks one of these rules: it contradicts the facts below, such as "
+               "a different status, date, number or amount; it promises a delivery date; it "
+               "asks for a card number.\n\nFacts:\n{context}"),
+    ("human", "{draft}"),
+])
+
+REVISE_PROMPT = ChatPromptTemplate.from_messages([
+    ("system", "Rewrite a support reply so that it follows the feedback, using only the "
+               "facts below. Reply with the new reply only, in at most three sentences.\n\n"
+               "Facts:\n{context}"),
+    ("human", "Reply: {draft}\n\nFeedback: {feedback}"),
+])
+
 SUMMARY_PROMPT = ChatPromptTemplate.from_messages([
     ("system", "Summarise this conversation between a customer and an online shop's help "
                "centre in at most three sentences. Keep order numbers and what was "

@@ -1,17 +1,18 @@
 """A support desk: one LangGraph graph that answers, looks orders up and pauses refunds."""
 
 from langchain_core.messages import AIMessage, HumanMessage, get_buffer_string
+from langchain_core.output_parsers import StrOutputParser
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
 from audit import mask_contact
 from chatbot import make_clean_chain, make_model, make_rag_chain
-from config import MEMORY_MODE
+from config import MAX_REVISIONS, MEMORY_MODE
 from memory import ChatState, recall
 from orders import issue_refund, look_up_order, make_orders_agent
-from prompts import ROUTE_PROMPT
-from schemas import Request
+from prompts import CRITIC_PROMPT, REVISE_PROMPT, ROUTE_PROMPT
+from schemas import Request, Review
 
 HANDOFF = "I have passed your message to a person on our support team. They will reply soon."
 
@@ -24,6 +25,9 @@ class DeskState(ChatState):
     context: str
     draft: str
     decision: str
+    feedback: str
+    approved: bool
+    revisions: int
     outcome: str
 
 
@@ -34,6 +38,8 @@ def build_desk():
     triage = ROUTE_PROMPT | model.with_structured_output(Request)
     rag = make_rag_chain()
     agent = make_orders_agent(model)
+    reviewer = CRITIC_PROMPT | model.with_structured_output(Review)
+    reviser = REVISE_PROMPT | model | StrOutputParser()
 
     def classify(state):
         """Rewrite the newest message as a question, then pick its route and order number."""
@@ -41,7 +47,8 @@ def build_desk():
         question = clean.invoke({"message": state["messages"][-1].content, "history": history})
         request = triage.invoke({"question": question})
         return {"question": question, "destination": request.destination,
-                "order_id": request.order_id, "sources": [], "context": "", "draft": ""}
+                "order_id": request.order_id, "sources": [], "context": "", "draft": "",
+                "feedback": "none", "revisions": 0}
 
     def help_centre(state):
         """Answer from the help centre with the RAG chain; keep the articles it read."""
@@ -64,6 +71,25 @@ def build_desk():
         done = issue_refund.invoke({"order_id": state["order_id"]})
         return {"decision": decision, "draft": f"A person approved your refund. {done}"}
 
+    def critic(state):
+        """Check the draft against the facts and the shop's rules."""
+        review = reviewer.invoke({"context": state["context"], "draft": state["draft"]})
+        return {"approved": review.approved, "feedback": review.feedback}
+
+    def revise(state):
+        """Rewrite the draft from the facts and the critic's feedback."""
+        draft = reviser.invoke({"context": state["context"], "draft": state["draft"],
+                                "feedback": state["feedback"]})
+        return {"draft": draft.strip(), "revisions": state["revisions"] + 1}
+
+    def after_review(state):
+        """Send an approved draft; revise at most MAX_REVISIONS times, then ask a person."""
+        if state["approved"]:
+            return "completed"
+        if state["revisions"] >= MAX_REVISIONS:
+            return "sent_to_person"
+        return "revise"
+
     def completed(state):
         """End here: send the draft to the customer."""
         return {"outcome": "completed", "messages": [AIMessage(state["draft"])]}
@@ -83,6 +109,8 @@ def build_desk():
     builder.add_node(help_centre)
     builder.add_node(orders)
     builder.add_node(refund)
+    builder.add_node(critic)
+    builder.add_node(revise)
     builder.add_node(completed)
     builder.add_node(rejected)
     builder.add_node(sent_to_person)
@@ -93,8 +121,11 @@ def build_desk():
         {"help_centre": "help_centre", "orders": "orders", "refund": "refund",
          "other": "sent_to_person"},
     )
-    builder.add_edge("help_centre", "completed")
-    builder.add_edge("orders", "completed")
+    builder.add_edge("help_centre", "critic")
+    builder.add_edge("orders", "critic")
+    builder.add_conditional_edges("critic", after_review,
+                                  ["completed", "revise", "sent_to_person"])
+    builder.add_edge("revise", "critic")
     builder.add_conditional_edges(
         "refund",
         lambda state: "completed" if state["decision"] == "approve" else "rejected",
@@ -106,6 +137,14 @@ def build_desk():
     return builder.compile(checkpointer=InMemorySaver())
 
 
+def run_turn(desk, config, payload):
+    """Stream one turn node by node; return the names of the nodes it passed through."""
+    path = []
+    for update in desk.stream(payload, config, stream_mode="updates"):
+        path.extend(update)
+    return path
+
+
 def main():
     """Chat at the Customer prompt; when a refund pauses, ask the person at the keyboard."""
     desk = build_desk()
@@ -114,12 +153,15 @@ def main():
         message = input("Customer: ").strip()
         if not message:
             break
-        state = desk.invoke({"messages": [HumanMessage(mask_contact(message))]}, config)
-        if "__interrupt__" in state:
-            print("Waiting for a person:", state["__interrupt__"][0].value)
+        path = run_turn(desk, config, {"messages": [HumanMessage(mask_contact(message))]})
+        pending = desk.get_state(config).interrupts
+        if pending:
+            print("Waiting for a person:", pending[0].value)
             decision = input("approve or reject: ").strip()
-            state = desk.invoke(Command(resume=decision), config)
+            path += run_turn(desk, config, Command(resume=decision))
+        state = desk.get_state(config).values
         print("Assistant:", state["messages"][-1].content)
+        print("Path:", " > ".join(path))
         print("Outcome:", state["outcome"], "| Sources:", ", ".join(state["sources"]) or "none")
 
 
