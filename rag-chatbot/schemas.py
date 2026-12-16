@@ -1,6 +1,7 @@
 """Pydantic lets us make a schema for structured output"""
 
 from pydantic import BaseModel, Field
+from typing import Literal
 
 class CitedAnswer(BaseModel):
     """An answer to a customer with the ids of the articles it used"""
@@ -13,3 +14,13 @@ class CitedAnswer(BaseModel):
     )
     
     answered: bool = Field(description="False when the context does not hold the answer.")
+    
+class Route(BaseModel):
+    """Where the help centre should send a customer's question."""
+    
+    destination: Literal["help_centre", "other"] = Field(
+        description = "help_centre for questions about orders, accounts, payments, delivery "
+            " or the shop's app; other for anything else."
+    )
+    
+    

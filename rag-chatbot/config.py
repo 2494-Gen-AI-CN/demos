@@ -8,6 +8,7 @@ CHROMA_DIR = "chroma"
 HELP_COLLECTION = "help_centre"
 FORUM_COLLECTION = "forum"
 
+AUDIT_LOG = "logs/audit.jsonl"
 
 # ---------------------------------------------------------------------------------------------
 # Trainer note: limits, options and fallbacks for the profile `rag-course` (read 2026-12-14).
