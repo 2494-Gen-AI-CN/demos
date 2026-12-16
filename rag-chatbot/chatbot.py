@@ -7,7 +7,8 @@ from prompts import ANSWER_PROMPT, CLEAN_PROMPT, ROUTE_PROMPT
 from retrieval import make_retriever, make_rewriter, multi_query_retrieve
 from schemas import CitedAnswer, Route
 from audit import audit_record, mask_contact, write_log
-from config import CHAT_MODEL_ID, REGION
+from config import CHAT_MODEL_ID, REGION, MEMORY_MODE
+from memory import build_graph, chat_turn
 
 OTHER_REPLY = CitedAnswer(answer="I can only help with questions about the shop.",
                           sources=[], answered=False)
@@ -69,23 +70,24 @@ def ask(question, context):
     return make_chain().invoke({"context": context, "question": question})
 
 def main():
-    """Answer each each message typed at the Customer prompt until an empty line."""
-    chain = make_full_chain()
-    
+    """Chat at the Customer prompt, remembering the conversation, until an empty line."""
+    # chain = make_full_chain()
+
+    graph = build_graph(make_full_chain(), make_model(), MEMORY_MODE)
+
     while True:
         message = input("Customer: ").strip()
         if not message:
             break
+        # result = chain.invoke({"message": message})
+        # write_log(audit_record(result))
         
-        result = chain.invoke({"message": message})
+        state = chat_turn(graph, "terminal", message)
+        print("Assistant", state["messages"][-1].content)
+        print("Sources:", ", ".join(state["sources"]) or "none")
         
-        write_log(audit_record(result))
-        
-        print("Assistant", result["answer"].answer)
-        print("Sources:", ", ".join(result["answer"].sources) or "none")
-        
-        if unknown_sources(result):
-            print("Warning: cited ids that were not retrieved", unknown_sources(result))
+        # if unknown_sources(result):
+        #     print("Warning: cited ids that were not retrieved", unknown_sources(result))
     
 if __name__ == "__main__":
     main()

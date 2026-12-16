@@ -10,6 +10,8 @@ FORUM_COLLECTION = "forum"
 
 AUDIT_LOG = "logs/audit.jsonl"
 
+MEMORY_MODE = "window"
+
 # ---------------------------------------------------------------------------------------------
 # Trainer note: limits, options and fallbacks for the profile `rag-course` (read 2026-12-14).
 # Not part of the walkthrough; delete before a commit if it should not reach the public repo.
