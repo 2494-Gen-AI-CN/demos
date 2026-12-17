@@ -57,7 +57,7 @@ def build_graph(chain, model, mode):
     
     if mode == "summary":
         builder.add_node("summarise", summarise)
-        builder.add_edge(START, "summarise")
+        builder.add_edge("answer", "summarise")
     
     return builder.compile(checkpointer=InMemorySaver())
 
