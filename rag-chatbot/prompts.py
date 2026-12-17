@@ -43,6 +43,10 @@ SUMMARY_PROMPT = ChatPromptTemplate.from_messages([
     ("human", "Earlier summary: {summary}\n\nConversation:\n{history}\n\nWrite the summary now."),
 ])
 
+ORDERS_PROMPT = ("You answer customers' questions about their orders for an online shop. "
+                 "Look each order up with the look_up_order tool and answer only from what "
+                 "it returns, in at most three sentences.")
+
 
 def save_prompt(prompt, path):
     """Save a prompt to a JSON file."""
